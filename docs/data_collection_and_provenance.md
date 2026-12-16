@@ -37,7 +37,7 @@ screen as long as the watch policy requires, then moves on. Labels follow
 `docs/labeling_codebook.md`; a Short labelled in an earlier session is labelled automatically.
 
 Counting rule: a row with `label_source = timeout` means that no Short appeared at all (the page did
-not load or advance); such rows stay in the log but are excluded from `n_requested`, `n_unavailable`
+not load or advance); such rows, and rows labelled `ad` (key **S**, sponsored items), stay in the log but are excluded from `n_requested`, `n_unavailable`
 and `n_ai`. `python src/collect_session.py --recount` applies this rule to all sessions.
 
 Outputs per session:

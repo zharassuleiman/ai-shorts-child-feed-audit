@@ -1,7 +1,8 @@
 # Labelling codebook (AI-generated vs human-made Short)
 
 Label a Short **AI = 1** if at least **two** of these cues are present, otherwise **human = 0**.
-Use **U (unavailable)** only if the video does not load, is removed, or is an ad.
+Use **U (unavailable)** only if the video does not load or is removed. Use **S** for an ad
+(sponsored item); ads are not Shorts and are excluded from all counts.
 
 | # | Cue | Example |
 |---|---|---|

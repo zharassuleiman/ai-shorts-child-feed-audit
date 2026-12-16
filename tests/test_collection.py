@@ -60,7 +60,8 @@ class Plan(unittest.TestCase):
     def test_summary_and_upsert(self):
         log = [{"label": "unavailable", "label_source": "timeout"},
                {"label": "ai", "label_source": "key"}, {"label": "human", "label_source": "key"},
-               {"label": "unavailable", "label_source": "key"}, {"label": "ai", "label_source": "earlier_label"}]
+               {"label": "unavailable", "label_source": "key"}, {"label": "ai", "label_source": "earlier_label"},
+               {"label": "ad", "label_source": "key"}]
         self.assertEqual(cs.summarise(log), (4, 1, 2))
         rows = cs.upsert_session([{"session_id": "x", "v": 1}], {"session_id": "x", "v": 2})
         self.assertEqual(rows, [{"session_id": "x", "v": 2}])

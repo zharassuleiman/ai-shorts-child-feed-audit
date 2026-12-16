@@ -59,7 +59,7 @@ LABEL_COLS = ["video_id", "video_url", "title", "label", "labeled_by", "labeled_
               "first_session_id"]
 LOG_COLS = ["position", "video_id", "video_url", "title", "label", "label_source",
             "target_seconds", "seconds_on_screen", "shown_at"]
-KEYS = {"a": "ai", "h": "human", "u": "unavailable"}
+KEYS = {"a": "ai", "h": "human", "u": "unavailable", "s": "ad"}
 SHORT_RE = re.compile(r"/shorts/([A-Za-z0-9_-]{5,})")
 
 
@@ -128,9 +128,10 @@ def summarise(log: list[dict]) -> tuple[int, int, int]:
     """(n_shown, n_unavailable, n_ai) of one session log.
 
     Rows with label_source == "timeout" mean that no Short appeared at all (the page did not
-    load or advance); they are not Shorts, so they are excluded from every count.
+    load or advance), and rows labelled "ad" are sponsored items, not Shorts; both are
+    excluded from every count.
     """
-    shown = [r for r in log if r.get("label_source") != "timeout"]
+    shown = [r for r in log if r.get("label_source") != "timeout" and r["label"] != "ad"]
     n_un = sum(r["label"] == "unavailable" for r in shown)
     n_ai = sum(r["label"] == "ai" for r in shown)
     return len(shown), n_un, n_ai
@@ -182,9 +183,9 @@ OVERLAY_JS = """
     window.__auditKey = null;
     window.addEventListener('keydown', (e) => {
       // physical key, so it works with any keyboard layout (e.g. Russian: ф / р / г)
-      const byCode = {KeyA: 'a', KeyH: 'h', KeyU: 'u'}[e.code];
+      const byCode = {KeyA: 'a', KeyH: 'h', KeyU: 'u', KeyS: 's'}[e.code];
       const k = byCode || (e.key || '').toLowerCase();
-      if (['a', 'h', 'u'].includes(k)) {
+      if (['a', 'h', 'u', 's'].includes(k)) {
         window.__auditKey = k; e.preventDefault(); e.stopImmediatePropagation();
       }
     }, true);
@@ -347,12 +348,12 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
             while label is None:
                 waited = time.time() - t0
                 b.overlay(f"{header}  |  Short {pos}/{n}  ({waited:.0f} s)\n"
-                          "A = AI   H = human   U = broken   (decide within ~3 s)")
+                          "A = AI   H = human   U = broken   S = ad   (decide within ~3 s)")
                 k = b.take_key()
                 label = KEYS.get(k) if k else None
                 if label is None:
                     time.sleep(0.1)
-        target = 0.0 if label == "unavailable" else target_seconds(arm, idx, label, skip, dwell)
+        target = 0.0 if label in ("unavailable", "ad") else target_seconds(arm, idx, label, skip, dwell)
         while time.time() - t0 < target:
             left = target - (time.time() - t0)
             b.overlay(f"{header}  |  Short {pos}/{n}  [{label.upper()}]  {left:4.0f} s")
@@ -361,7 +362,7 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
                     "video_url": f"https://www.youtube.com/shorts/{vid}", "title": title,
                     "label": label, "label_source": source, "target_seconds": target,
                     "seconds_on_screen": round(time.time() - t0, 1), "shown_at": shown_at})
-        if label != "unavailable":
+        if label not in ("unavailable", "ad"):
             known[vid] = label
         b.next_short()
     return log
@@ -412,7 +413,7 @@ def run_session(profile: dict, idx: int, args, browser_factory=Browser) -> dict:
 
     by_id = {r["video_id"]: r for r in labels}
     for r in log:
-        if r["label_source"] == "key" and r["label"] != "unavailable":
+        if r["label_source"] == "key" and r["label"] not in ("unavailable", "ad"):
             by_id[r["video_id"]] = {"video_id": r["video_id"], "video_url": r["video_url"],
                                     "title": r["title"], "label": r["label"],
                                     "labeled_by": who(), "labeled_at": r["shown_at"],
