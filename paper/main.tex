@@ -111,7 +111,10 @@ where the no-dwell arm serves as an additional passive reference control and doe
 \end{equation}
 and the pre-specified decision threshold is $\Delta_{F1}\ge 0.05$. The classifier is an $L_2$-regularised logistic regression trained by minimising binary cross-entropy loss:
 \begin{equation}
-  \mathcal{L}(\mathbf{w}) = -\frac{1}{N}\sum_{j=1}^{N}\bigl[y_j\log\sigma(\mathbf{w}^{\top}\mathbf{x}_j) + (1-y_j)\log\bigl(1-\sigma(\mathbf{w}^{\top}\mathbf{x}_j)\bigr)\bigr],
+  \begin{split}
+  \mathcal{L}(\mathbf{w}) = -\frac{1}{N}\sum_{j=1}^{N}\bigl[&y_j\log\sigma(\mathbf{w}^{\top}\mathbf{x}_j)\\
+  &+(1-y_j)\log\bigl(1-\sigma(\mathbf{w}^{\top}\mathbf{x}_j)\bigr)\bigr],
+  \end{split}
   \label{eq:loss}
 \end{equation}
 where $\sigma(\cdot)$ is the logistic sigmoid function. Uncertainty is quantified via 95\,\% percentile bootstrap confidence intervals~\cite{efron1993} by resampling sessions, accounts, or held-out test videos. As a secondary hypothesis check, we compute the one-sided Welch $t$-statistic~\cite{welch1947}:
@@ -157,6 +160,8 @@ Table~\ref{tab:results} summarises the point estimates and 95\,\% bootstrap inte
 \caption{Audit results. pp = percentage points; CI = 95\,\% percentile bootstrap interval.}
 \label{tab:results}
 \centering
+\small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llccc@{}}
 \toprule
 RQ & Metric & Baseline & Treatment / Proposed & Effect [95\,\% CI] \\
