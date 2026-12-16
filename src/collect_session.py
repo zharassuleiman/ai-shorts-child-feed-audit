@@ -8,7 +8,8 @@ Easiest use (run it again and again until everything is done):
 What the script does by itself
   * opens a separate, signed-out browser profile per sock puppet (profiles/<id>/),
     so watch histories never mix;
-  * records the whole session as a video  -> evidence/s-<session_id>.webm (+ SHA-256);
+  * saves a screenshot of every Short and packs them -> evidence/s-<session_id>.zip (+ SHA-256);
+    if the machine supports it, the whole session is also recorded as a video (.webm);
   * goes through the first N Shorts, logs every URL, title and real watch time;
   * keeps each video on screen for the time the watch policy prescribes;
   * writes data/collected/session_logs/<session_id>.csv, data/collected/labels.csv
@@ -32,6 +33,7 @@ import re
 import shutil
 import subprocess
 import time
+import zipfile
 from datetime import datetime
 from pathlib import Path
 
@@ -179,14 +181,30 @@ class Browser:
     def __init__(self, profile: str, base_url: str, video_dir: Path, headless: bool = False):
         from playwright.sync_api import sync_playwright  # imported only when collecting
         self._pw = sync_playwright().start()
-        kw = dict(user_data_dir=str(BROWSER_PROFILES / profile), headless=headless,
-                  viewport={"width": 1280, "height": 800},
-                  record_video_dir=str(video_dir), record_video_size={"width": 1280, "height": 800},
-                  args=["--autoplay-policy=no-user-gesture-required"])
-        try:
-            self.ctx = self._pw.chromium.launch_persistent_context(channel="chrome", **kw)
-        except Exception:  # Google Chrome not installed -> bundled Chromium
-            self.ctx = self._pw.chromium.launch_persistent_context(**kw)
+        base = dict(user_data_dir=str(BROWSER_PROFILES / profile), headless=headless,
+                    viewport={"width": 1280, "height": 800},
+                    args=["--autoplay-policy=no-user-gesture-required"])
+        video = dict(record_video_dir=str(video_dir), record_video_size={"width": 1280, "height": 800})
+        # Google Chrome first (works on older macOS), then Playwright's Chromium;
+        # with a video recording if possible, otherwise screenshots only.
+        attempts = [("chrome", True), ("chrome", False), (None, True), (None, False)]
+        errors, self.ctx = [], None
+        for channel, with_video in attempts:
+            kw = dict(base, **(video if with_video else {}))
+            if channel:
+                kw["channel"] = channel
+            try:
+                self.ctx = self._pw.chromium.launch_persistent_context(**kw)
+                self.video_on = with_video
+                break
+            except Exception as e:
+                first = str(e).strip().splitlines()[0] if str(e).strip() else type(e).__name__
+                errors.append(f"{channel or 'chromium'}{' + video' if with_video else ''}: {first}")
+        if self.ctx is None:
+            self._pw.stop()
+            raise SystemExit("Could not start a browser:\n  " + "\n  ".join(errors))
+        if not self.video_on:
+            print("note: video recording is not available here -> evidence = one screenshot per Short")
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
         self.base = base_url.rstrip("/")
 
@@ -215,6 +233,12 @@ class Browser:
         except Exception:
             return None
 
+    def screenshot(self, path: Path):
+        try:
+            self.page.screenshot(path=str(path))
+        except Exception:
+            pass
+
     def next_short(self):
         before = self.page.url
         try:
@@ -231,7 +255,7 @@ class Browser:
             pass
 
     def close(self) -> Path | None:
-        video = self.page.video
+        video = self.page.video if self.video_on else None
         path = Path(video.path()) if video else None   # known before close, written on close
         self.ctx.close()
         self._pw.stop()
@@ -249,8 +273,8 @@ def wait_short_id(b, previous: str | None, timeout: float = 15.0) -> str | None:
 
 
 def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
-                  skip: float, dwell: float, header: str) -> list[dict]:
-    """The recording loop: one row per Short."""
+                  skip: float, dwell: float, header: str, shots: Path | None = None) -> list[dict]:
+    """The recording loop: one row per Short (plus one screenshot per Short in `shots`)."""
     log, prev = [], None
     for pos in range(1, n + 1):
         vid = wait_short_id(b, prev)
@@ -263,6 +287,10 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
             continue
         prev = vid
         title = b.title()
+        if shots is not None:
+            time.sleep(0.5)                      # let the frame render
+            b.overlay(f"{header}  |  Short {pos}/{n}")
+            b.screenshot(shots / f"{pos:02d}_{vid}.png")
         if vid in known:
             label, source = known[vid], "earlier_label"
         else:
@@ -295,7 +323,9 @@ def run_session(profile: dict, idx: int, args, browser_factory=Browser) -> dict:
     labels = read_csv(LABELS_CSV)
     known = {r["video_id"]: r["label"] for r in labels}
     tmp = EVIDENCE / "_tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+    shots = tmp / "shots"
+    shots.mkdir(parents=True, exist_ok=True)
     started = now()
     b = browser_factory(profile["profile"], args.base_url, tmp)
     try:
@@ -309,12 +339,20 @@ def run_session(profile: dict, idx: int, args, browser_factory=Browser) -> dict:
         print(f"\nSESSION {sid}: press A / H / U inside the BROWSER window for every Short. "
               f"If YouTube shows a consent or captcha page, solve it in the browser first.")
         log = record_shorts(b, arm, idx, known, args.n, args.skip, args.dwell,
-                            header=f"{sid} ({profile['profile_type']}, {arm or 'no arm'})")
+                            header=f"{sid} ({profile['profile_type']}, {arm or 'no arm'})",
+                            shots=shots)
     finally:
         video = b.close()
 
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     write_csv(LOG_DIR / f"{sid}.csv", log, LOG_COLS)
+    pngs = sorted(shots.glob("*.png"))
+    if pngs:
+        zdst = EVIDENCE / f"{eid}.zip"
+        with zipfile.ZipFile(zdst, "w", zipfile.ZIP_STORED) as z:
+            for f in pngs:
+                z.write(f, arcname=f.name)
+        print(f"screenshots ({len(pngs)}) -> {zdst.relative_to(ROOT)}  sha256 {sha256(zdst)[:16]}...")
     if video and video.exists():
         dst = EVIDENCE / f"{eid}{video.suffix}"
         shutil.move(str(video), dst)

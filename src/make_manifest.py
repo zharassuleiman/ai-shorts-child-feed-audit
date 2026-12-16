@@ -22,7 +22,7 @@ def sha256(path: Path) -> str:
 
 
 def main():
-    files = sorted(p for p in EVIDENCE.iterdir() if p.is_file() and p.name != ".gitkeep")
+    files = sorted(p for p in EVIDENCE.iterdir() if p.is_file() and not p.name.startswith("."))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT, "w", newline="") as f:
         w = csv.writer(f)

@@ -30,8 +30,8 @@ python src/collect_session.py --plan       # progress
 python src/collect_session.py --next       # records the next pending session
 ```
 
-The script opens the profile's own browser, records the whole session as a video
-(`evidence/s-<session_id>.webm`), shows the Shorts one by one and waits for one key per Short
+The script opens the profile's own browser (Google Chrome), saves a screenshot of every Short
+(`evidence/s-<session_id>.zip`), shows the Shorts one by one and waits for one key per Short
 inside the browser window: **A** = AI, **H** = human, **U** = unavailable. It keeps each Short on
 screen as long as the watch policy requires, then moves on. Labels follow
 `docs/labeling_codebook.md`; a Short labelled in an earlier session is labelled automatically.
@@ -40,7 +40,8 @@ Outputs per session:
 - `data/collected/session_logs/<session_id>.csv`: position, URL, title, label, on-screen seconds, time;
 - one row in `data/collected/sessions.csv` (counts, time, collector, evidence id);
 - new labels in `data/collected/labels.csv`;
-- the SHA-256 of the recording in `data/raw/evidence_manifest.csv`.
+- `evidence/s-<session_id>.zip`: one screenshot per Short (plus a `.webm` video where the OS supports it);
+- the SHA-256 of these files in `data/raw/evidence_manifest.csv`.
 
 ## 4. RQ3 table and second annotator (`src/build_videos_table.py`)
 
@@ -65,8 +66,8 @@ bash run_all.sh                    # statistics, figures, tests, numbers for the
 
 | Evidence | What it proves |
 |---|---|
-| Screen recording per session (`evidence/`, kept by the author) | The session really happened; the feed can be replayed |
-| SHA-256 manifest (`data/raw/evidence_manifest.csv`, committed) | The recordings were not changed after collection |
+| Screenshot of every Short, one archive per session (`evidence/`, kept by the author) | The session really happened; each logged Short can be seen |
+| SHA-256 manifest (`data/raw/evidence_manifest.csv`, committed) | The screenshots were not changed after collection |
 | Session logs with URL, title, time | Every Short can be opened and its label re-checked |
 | `collected_by`, `labeled_by` from `git config user.name`, timestamps | Who collected and labelled, and when |
 | Second annotator + Cohen's kappa, `annotator_b_log.txt` | The labels are reproducible by another person |
