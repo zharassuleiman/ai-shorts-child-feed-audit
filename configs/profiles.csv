@@ -1,0 +1,13 @@
+profile,profile_type,arm
+a01,adult,
+a02,adult,
+a03,adult,
+c01,child,ai_dwell
+c02,child,ai_dwell
+c03,child,ai_dwell
+c04,child,human_dwell
+c05,child,human_dwell
+c06,child,human_dwell
+c07,child,no_dwell
+c08,child,no_dwell
+c09,child,no_dwell

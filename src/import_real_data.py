@@ -79,6 +79,10 @@ def validate(sessions: pd.DataFrame, videos: pd.DataFrame, manifest_ids=None) ->
             p.append(f"{row}: labeled_by / labeled_at missing")
         if pd.isna(r["evidence_id"]) or not str(r["evidence_id"]).strip():
             p.append(f"{row}: evidence_id missing")
+    labels = pd.to_numeric(videos["label_final"], errors="coerce")
+    if len(videos) < 20 or (labels == 1).sum() < 5 or (labels == 0).sum() < 5:
+        p.append("videos: need at least 20 videos with at least 5 AI and 5 human-made for RQ3 "
+                 f"(have {len(videos)}: {(labels == 1).sum()} AI, {(labels == 0).sum()} human)")
     if manifest_ids is not None:
         used = set(sessions["evidence_id"].dropna().astype(str)) | set(videos["evidence_id"].dropna().astype(str))
         absent = sorted(used - set(manifest_ids))

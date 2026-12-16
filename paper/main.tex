@@ -12,6 +12,7 @@
 
 % All result numbers come from results_macros.tex (written by src/make_paper_numbers.py).
 \input{results_macros}
+\newcommand{\NShorts}{30}  % design constant: Shorts recorded per session (src/collect_session.py)
 % Red = sentence to check/complete after the real run. Delete every \chk before submission.
 \newcommand{\chk}[1]{\textcolor{red}{#1}}
 
@@ -46,7 +47,7 @@ External audits are the standard tool for studying opaque recommenders without p
 
 \emph{Gap.} To our knowledge, existing audits do not measure the share of \emph{AI-generated} content in feeds served to child-profile accounts, do not test whether watching such content amplifies subsequent exposure, and do not evaluate detectors on the same labelled material. Consequently, it remains unclear how large the exposure is and whether it can be measured automatically under controlled conditions.
 
-\emph{Proposed method.} We propose an audit pipeline for YouTube Shorts built on sock-puppet accounts. It records the first 100 Shorts per session, manipulates watch behaviour across controlled policies, and compares a multimodal classifier with a metadata-only baseline. Our contributions are fourfold:
+\emph{Proposed method.} We propose an audit pipeline for YouTube Shorts built on sock-puppet accounts. It records the first \NShorts{} Shorts per session, manipulates watch behaviour across controlled policies, and compares a multimodal classifier with a metadata-only baseline. Our contributions are fourfold:
 \begin{itemize}
   \item a formal definition of three research questions with explicit effect measures, units of analysis, and decision rules (Section~\ref{sec:method});
   \item a reproducible, containerised pipeline with warm-up filtering, bootstrap confidence intervals, and data-quality guardrails;
@@ -67,7 +68,7 @@ Fig.~\ref{fig:arch} illustrates the end-to-end data flow of the pipeline. Automa
   db/.style={draw, cylinder, shape border rotate=90, aspect=0.22, align=center, font=\tiny, minimum height=7.5mm, minimum width=12mm, inner sep=1.5pt},
   arr/.style={-{Stealth[length=1.4mm]}, semithick}]
   \node[blk] (acc) {Sock-puppet\\accounts};
-  \node[blk, right=of acc] (rec) {Feed recorder\\100 Shorts};
+  \node[blk, right=of acc] (rec) {Feed recorder\\\NShorts{} Shorts};
   \node[blk, below=of rec] (ann) {2 annotators\\+ codebook};
   \node[db, right=of rec] (raw) {Raw log\\.jsonl};
   \node[blk, right=of raw] (proc) {process\_data\\drop warm-up};
@@ -125,7 +126,7 @@ where $\sigma(\cdot)$ is the logistic sigmoid function. Uncertainty is quantifie
 Inter-annotator reliability is verified using Cohen's $\kappa$~\cite{cohen1960}, $\kappa=(p_o-p_e)/(1-p_e)$, where $p_o$ is observed agreement and $p_e$ is chance agreement; values $\kappa\ge 0.70$ indicate substantial agreement~\cite{landis1977}. Multimodal fusion combines visual, audio, and metadata features~\cite{baltrusaitis2019}.
 
 \subsection{Data Collection and Provenance}\label{sec:data}
-All test accounts were created within the platform rules; no real children and no personal data were involved. Region, language, device, browser and time window were held constant. Each session was screen-recorded; the recording file is named by its evidence identifier, and its SHA-256 hash is committed to the repository (\emph{data/raw/evidence\_manifest.csv}). Each labelled video row stores its URL, annotator and timestamp, so any label can be re-checked. A validation script rejects impossible counts or missing evidence, and the analysis refuses any record flagged as synthetic.
+Each sock puppet is a separate, signed-out browser profile (no Google account), driven by a Playwright script (\emph{src/collect\_session.py}) that scrolls the Shorts feed, keeps each video on screen for the time set by the watch policy (3\,s, or 30\,s for the targeted class in dwell sessions) and logs its URL, title and on-screen time. The researcher labels every Short live with one key press, following a written codebook (\emph{docs/labeling\_codebook.md}). Region, language, device, browser and time window were held constant. Each session was screen-recorded; the recording file is named by its evidence identifier, and its SHA-256 hash is committed to the repository (\emph{data/raw/evidence\_manifest.csv}). Each labelled video row stores its URL, annotator and timestamp, so any label can be re-checked. \emph{Ethics:} no real children and no personal data were involved; automated access may conflict with the platform's terms of service, so the volume was kept small, one session ran at a time, only public videos were viewed, and no content was liked, commented on or uploaded. A validation script rejects impossible counts or missing evidence, and the analysis refuses any record flagged as synthetic.
 
 \subsection{Experimental Parameters and Guardrails}
 Table~\ref{tab:params} lists all fixed configuration parameters and quality guardrails stored in \emph{configs/config.yaml}. Guardrails are evaluated automatically prior to interpreting primary effects.
@@ -138,7 +139,7 @@ Table~\ref{tab:params} lists all fixed configuration parameters and quality guar
 \toprule
 Parameter / Guardrail & Specification \\
 \midrule
-Recorded Shorts per session & First 100 videos \\
+Recorded Shorts per session & First \NShorts{} videos \\
 Warm-up sessions discarded & \NWarmup{} cold-start sessions \\
 Watch policies (RQ2) & AI-dwell, human-dwell, no-dwell \\
 Bootstrap inference & 10\,000 resamples, seed 42 \\
@@ -201,11 +202,11 @@ Guardrails (Table~\ref{tab:params}): the unavailable-video rate was \ErrAdult\,\
 
 \section{Limitations and Conclusion}\label{sec:limits}
 \subsection{Threats to Validity}
-\emph{Internal validity.} Manual annotation of ``AI-generated'' versus ``human-made'' Shorts is inherently imperfect despite dual coding, and small sample sizes (\NAccounts{} accounts and \NTest{} test videos) produce wide confidence intervals. The design supports associations within the audit window rather than causal claims about the recommender.
+\emph{Internal validity.} Manual annotation of ``AI-generated'' versus ``human-made'' Shorts is inherently imperfect despite dual coding; labels were given live, and the same researcher rated the visual and audio cues, which may inflate the multimodal score; and small sample sizes (\NAccounts{} accounts and \NTest{} test videos) produce wide confidence intervals. The design supports associations within the audit window rather than causal claims about the recommender.
 
 \emph{External validity.} Automated sock-puppet profiles approximate, but do not replicate, authentic child viewing behaviour; moreover, platform recommendation models and generative video tools evolve continuously, so findings from one audit window or locale may not generalise.
 
-\emph{Construct validity.} Recording the first 100 Shorts per session measures algorithmic feed composition rather than actual screen exposure or child comprehension. No real children or personal user data were involved in this study.
+\emph{Construct validity.} Recording the first \NShorts{} Shorts per session measures algorithmic feed composition rather than actual screen exposure or child comprehension. No real children or personal user data were involved in this study.
 
 \subsection{Conclusion and Future Work}
 We audited the prevalence, watch-time amplification and multimodal detectability of AI-generated Shorts in child-directed feeds on \NSessions{} screen-recorded sessions with a verifiable provenance trail. \chk{Two sentences: the main finding for each RQ and whether the research goal was achieved (fully or partly).} Future work will scale the number of accounts and videos to narrow the confidence intervals, repeat the audit over time and on other platforms, and test stronger multimodal detectors.

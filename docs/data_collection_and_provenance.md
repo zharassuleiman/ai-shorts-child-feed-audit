@@ -1,42 +1,81 @@
 # Data collection protocol and provenance
 
-The final results of this project use **real observations that I recorded myself**. This file explains how the data were collected and how a reviewer can verify that they are genuine.
+The final results use **real observations that I recorded myself**. This file explains how the
+data were collected and how a reviewer can verify that they are genuine.
 
 ## 1. What counts as real data
 
-- Only sessions that were really recorded and videos that were really labelled by a person.
-- No generated, simulated or "filled-in" values. The generator `src/make_demo_data.py` is for the demo log only; its records carry `"synthetic": true`.
-- The final run uses `--require-real`: the pipeline stops if any record is flagged synthetic.
+- Only Shorts that were really shown to a sock-puppet profile and really labelled by a person.
+- No generated, simulated or "filled-in" values. `src/make_demo_data.py` produces the demo log only;
+  its records carry `"synthetic": true`, and the final run (`--require-real`) refuses them.
 
-## 2. Collection protocol
+## 2. Design
 
-1. **Accounts.** Test accounts only, created within the platform rules. No real children and no personal data. Same region, language, device, browser and time window for every session (controlled variables of the methodology card).
-2. **Session.** Start a screen recording. Name the file with the evidence id (for example `s-c01-0.mov`). Open Shorts and go through the first *k* videos without interacting (baseline) or with the assigned watch policy. Write down the URL of every video.
-3. **Counts.** `n_requested` = k, `n_unavailable` = videos that failed to load or were removed, `n_ai` = videos labelled AI-generated.
-4. **Labelling.** Label every collected video with the codebook of the methodology card. A second annotator labels a random subset independently (`label_b`); Cohen's kappa is computed on that subset.
-5. **Features (RQ3).** `meta_title_len` and `meta_has_ai_tag` come from the video page. `visual_artifact_score` and `audio_synthetic_score` come from the documented procedure described in the paper; they must not be derived from the labels.
-6. **Sheets.** Fill `data/collected/sessions.csv` (one row per session) and `data/collected/videos.csv` (one row per labelled video). Templates: `data/templates/`.
+| Item | Value |
+|---|---|
+| Sock puppets | separate, signed-out browser profiles (no Google accounts): `configs/profiles.csv` |
+| Profiles | 3 adult (`a01`-`a03`), 9 child: 3 `ai_dwell`, 3 `human_dwell`, 3 `no_dwell` |
+| Sessions | adult: warm-up (-1), baseline (0); child: warm-up, baseline, 1, 2 |
+| Shorts per session | 30 (`--n`) |
+| Watch time | 3 s per Short; in sessions 1-2, 30 s for AI Shorts (`ai_dwell`) or human-made Shorts (`human_dwell`) |
+| Warm-up | the profile watches 3-5 search results for "cartoons for kids" (child) or "technology news" (adult) |
+| Controlled | same computer, browser, region, language, similar time of day; one session at a time |
 
-## 3. From sheets to results
+## 3. Recording a session (`src/collect_session.py`)
 
 ```bash
-python src/make_manifest.py        # hashes the files in evidence/ -> data/raw/evidence_manifest.csv
-python src/import_real_data.py     # validates the sheets -> data/raw/real_run.jsonl
-bash run_all.sh                    # statistics, figures, tests (refuses synthetic data)
+pip install -r requirements-collect.txt
+python -m playwright install chromium      # only needed if Google Chrome is not installed
+python src/collect_session.py --plan       # progress
+python src/collect_session.py --next       # records the next pending session
 ```
 
-## 4. How the data can be verified
+The script opens the profile's own browser, records the whole session as a video
+(`evidence/s-<session_id>.webm`), shows the Shorts one by one and waits for one key per Short
+inside the browser window: **A** = AI, **H** = human, **U** = unavailable. It keeps each Short on
+screen as long as the watch policy requires, then moves on. Labels follow
+`docs/labeling_codebook.md`; a Short labelled in an earlier session is labelled automatically.
+
+Outputs per session:
+- `data/collected/session_logs/<session_id>.csv`: position, URL, title, label, on-screen seconds, time;
+- one row in `data/collected/sessions.csv` (counts, time, collector, evidence id);
+- new labels in `data/collected/labels.csv`;
+- the SHA-256 of the recording in `data/raw/evidence_manifest.csv`.
+
+## 4. RQ3 table and second annotator (`src/build_videos_table.py`)
+
+```bash
+python src/build_videos_table.py --select     # 60 labelled videos, 30 AI / 30 human (seed 42)
+python src/build_videos_table.py --rate       # checklist: 4 visual cues + voice, per video
+python src/build_videos_table.py --b-sheet    # 20 links without labels for the 2nd annotator
+python src/build_videos_table.py --merge-b data/collected/annotator_b_sheet.csv --annotator "Name"
+```
+
+Metadata features use the title only; the visual and audio scores come from the checklist.
+
+## 5. From sheets to results
+
+```bash
+python src/make_manifest.py
+python src/import_real_data.py     # validates -> data/raw/real_run.jsonl
+bash run_all.sh                    # statistics, figures, tests, numbers for the paper
+```
+
+## 6. How the data can be verified
 
 | Evidence | What it proves |
 |---|---|
-| Screen recording per session (`evidence/`) | The session was really recorded; the feed can be replayed |
+| Screen recording per session (`evidence/`, kept by the author) | The session really happened; the feed can be replayed |
 | SHA-256 manifest (`data/raw/evidence_manifest.csv`, committed) | The recordings were not changed after collection |
-| `collected_at`, `collected_by`, `evidence_id` on every row | Who recorded which session and when |
-| `video_url` on every labelled video | A reviewer can open the video and check the label |
-| `labeled_by`, `labeled_at`, second annotator, kappa | The labels are reproducible by another person |
-| Git history of `data/collected/` and `data/raw/` | The data grew step by step over time |
-| `import_real_data.py` validation | Impossible counts or missing evidence are rejected |
+| Session logs with URL, title, time | Every Short can be opened and its label re-checked |
+| `collected_by`, `labeled_by` from `git config user.name`, timestamps | Who collected and labelled, and when |
+| Second annotator + Cohen's kappa, `annotator_b_log.txt` | The labels are reproducible by another person |
+| Git history of `data/collected/` | The data grew session by session over several days |
+| `import_real_data.py` validation, `--require-real` | Impossible counts, missing evidence and synthetic data are rejected |
 
-## 5. Limitations
+## 7. Ethics and limitations
 
-Small sample, test accounts instead of real children, and a recommendation algorithm that changes over time. The paper reports the exact numbers of accounts, sessions and videos that were collected.
+No real children, no personal data, no Google accounts. Automated browsing may conflict with
+the platform's terms of service; the volume is small, only public videos are viewed, nothing is
+liked, commented on or uploaded. Limitations: small sample, signed-out profiles instead of real
+children, live labels by one researcher, and a recommender that changes over time.

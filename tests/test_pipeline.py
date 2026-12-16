@@ -15,10 +15,10 @@ def tiny_tables():
              n_requested=10, n_unavailable=1, n_ai=3, collected_at="t", collected_by="x", evidence_id="e1"),
         dict(session_id="a1-0", account_id="a1", profile_type="adult", arm=None, session_idx=0,
              n_requested=10, n_unavailable=0, n_ai=1, collected_at="t", collected_by="x", evidence_id="e2")])
-    v = pd.DataFrame([dict(video_id="v1", video_url="https://youtube.com/shorts/1", session_id="c1-0",
-                           label_a=1, label_b=1, label_final=1, meta_title_len=10, meta_has_ai_tag=1,
-                           visual_artifact_score=.5, audio_synthetic_score=.5, labeled_by="x",
-                           labeled_at="t", evidence_id="e1")])
+    v = pd.DataFrame([dict(video_id=f"v{i}", video_url=f"https://youtube.com/shorts/{i}", session_id="c1-0",
+                           label_a=i % 2, label_b=i % 2, label_final=i % 2, meta_title_len=10,
+                           meta_has_ai_tag=1, visual_artifact_score=.5, audio_synthetic_score=.5,
+                           labeled_by="x", labeled_at="t", evidence_id="e1") for i in range(20)])
     return s, v
 
 
@@ -61,6 +61,10 @@ class Importer(unittest.TestCase):
     def test_missing_evidence(self):
         s, v = tiny_tables()
         self.assertTrue(any("manifest" in m for m in imp.validate(s, v, ["e1"])))
+
+    def test_too_few_videos(self):
+        s, v = tiny_tables()
+        self.assertTrue(any("at least 20" in m for m in imp.validate(s, v.head(5), ["e1", "e2"])))
 
     def test_bad_url(self):
         s, v = tiny_tables()

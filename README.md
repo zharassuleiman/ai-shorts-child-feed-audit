@@ -70,6 +70,16 @@ python src/benchmark.py                  # Task 2 benchmark (unchanged)
 To re-run the notebook: `pip install -r requirements-notebook.txt`, open `notebooks/01_data_analysis.ipynb` and choose *Kernel -> Restart & Run All*.
 Docker: `docker build -t shorts-audit . && docker run --rm shorts-audit` (runs the Task 2 benchmark).
 
+## Collect the real data (semi-automatic)
+
+```bash
+pip install -r requirements-collect.txt
+python src/collect_session.py --plan      # progress
+python src/collect_session.py --next      # record the next session (press A / H / U per Short)
+python src/build_videos_table.py --select && python src/build_videos_table.py --rate
+```
+Full protocol: `docs/data_collection_and_provenance.md`, codebook: `docs/labeling_codebook.md`.
+
 ## Reproduce everything in one command
 
 ```bash
