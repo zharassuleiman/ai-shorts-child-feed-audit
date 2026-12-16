@@ -88,7 +88,7 @@ def make_fig2(r1):
     ax.set_xticklabels([f"Adult\n(n={len(data['Adult'])} sessions)",
                         f"Child\n(n={len(data['Child'])} sessions)"])
     ax.set_xlabel("Profile type")
-    ax.set_ylabel("AI-generated share of the first 100 Shorts (%)")
+    ax.set_ylabel("AI-generated share of the first 20 Shorts (%)")
     ax.legend(frameon=False, loc="upper left")
     return fig
 
