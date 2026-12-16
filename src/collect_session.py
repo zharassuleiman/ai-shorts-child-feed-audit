@@ -19,8 +19,8 @@ What YOU do: for every Short press a key inside the browser window
     A = AI-generated   H = human-made   U = unavailable / broken
 (a video you already labelled in an earlier session is labelled automatically).
 
-Sessions per profile: -1 warm-up, 0 baseline; child profiles also 1 and 2 (after the
-watch policy). Watch policy in sessions >= 1: ai_dwell keeps AI videos for --dwell
+Sessions per profile: -1 warm-up, 0 baseline; child profiles also 1 (after the watch
+policy). Watch policy in session 1: ai_dwell keeps AI videos for --dwell
 seconds, human_dwell keeps human-made videos for --dwell seconds, everything else
 (and every video in sessions -1 and 0, and in no_dwell) stays --skip seconds.
 """
@@ -49,7 +49,7 @@ BROWSER_PROFILES = ROOT / "profiles"          # cookies, git-ignored
 N_SHORTS = 30
 SKIP_SECONDS = 3.0
 DWELL_SECONDS = 30.0
-SESSIONS = {"adult": [-1, 0], "child": [-1, 0, 1, 2]}
+SESSIONS = {"adult": [-1, 0], "child": [-1, 0, 1]}   # reduced design (time budget)
 WARMUP_QUERY = {"child": "cartoons for kids", "adult": "technology news"}
 BASE_URL = "https://www.youtube.com"
 
@@ -111,7 +111,7 @@ def plan(profiles: list[dict], done_ids: set[str]) -> list[tuple[dict, int, bool
 
 
 def previous_done(profile: str, idx: int, done_ids: set[str]) -> bool:
-    order = [-1, 0, 1, 2]
+    order = sorted({i for v in SESSIONS.values() for i in v})
     k = order.index(idx)
     return k == 0 or session_id(profile, order[k - 1]) in done_ids
 

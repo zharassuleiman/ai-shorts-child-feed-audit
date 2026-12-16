@@ -14,11 +14,11 @@ data were collected and how a reviewer can verify that they are genuine.
 | Item | Value |
 |---|---|
 | Sock puppets | separate, signed-out browser profiles (no Google accounts): `configs/profiles.csv` |
-| Profiles | 3 adult (`a01`-`a03`), 9 child: 3 `ai_dwell`, 3 `human_dwell`, 3 `no_dwell` |
-| Sessions | adult: warm-up (-1), baseline (0); child: warm-up, baseline, 1, 2 |
+| Profiles | 3 adult (`a01`-`a03`), 6 child: 3 `ai_dwell`, 3 `human_dwell` (reduced design; the passive no-dwell arm was dropped for time) |
+| Sessions | adult: warm-up (-1), baseline (0); child: warm-up, baseline, 1 (after the watch policy) |
 | Shorts per session | 30 (`--n`) |
-| Watch time | 3 s per Short; in sessions 1-2, 30 s for AI Shorts (`ai_dwell`) or human-made Shorts (`human_dwell`) |
-| Warm-up | the profile watches 3-5 search results for "cartoons for kids" (child) or "technology news" (adult) |
+| Watch time | 3 s per Short; in session 1, 30 s for AI Shorts (`ai_dwell`) or human-made Shorts (`human_dwell`) |
+| Warm-up | the profile watches 2-3 search results (about 1-2 minutes) for "cartoons for kids" (child) or "technology news" (adult) |
 | Controlled | same computer, browser, region, language, similar time of day; one session at a time |
 
 ## 3. Recording a session (`src/collect_session.py`)

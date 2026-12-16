@@ -44,7 +44,7 @@ class Plan(unittest.TestCase):
 
     def test_order_and_count(self):
         order = cs.plan(self.profiles, set())
-        self.assertEqual(len(order), 6)
+        self.assertEqual(len(order), 5)
         self.assertEqual([cs.session_id(p["profile"], i) for p, i, _ in order[:2]], ["a01-w", "c01-w"])
 
     def test_previous_required(self):
