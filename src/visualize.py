@@ -10,6 +10,9 @@ Run:  python src/visualize.py
 """
 from __future__ import annotations
 
+import argparse
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
@@ -46,6 +49,8 @@ def make_fig1(traj):
     fig, ax = plt.subplots(figsize=(6.6, 4.3))
     for arm, st in ARM_STYLE.items():
         g = traj[traj["arm"] == arm].sort_values("session_idx")
+        if g.empty:
+            continue
         n = int(g["n"].max())
         ax.plot(g["session_idx"], g["mean"] * 100, color=st["color"], marker=st["marker"],
                 linestyle=st["ls"], lw=2, ms=6, label=f"{st['label']} (n={n} accounts)")
@@ -53,7 +58,7 @@ def make_fig1(traj):
                         color=st["color"], alpha=0.2, linewidth=0)
     ax.set_xlabel("Session index (0 = baseline)")
     ax.set_ylabel("AI-generated share of feed (%)")
-    ax.set_xticks(range(0, 6))
+    ax.set_xticks(sorted(traj["session_idx"].unique()))
     ax.set_ylim(ax.get_ylim()[0], ax.get_ylim()[1] + 8)  # room for the legend
     ax.set_title("AI share after watching: mean and 95% bootstrap CI", fontsize=11)
     ax.legend(frameon=False, loc="upper left")
@@ -110,12 +115,17 @@ def make_fig3(r3):
 
 
 def main():
-    _, res = pdm.build_summary()
-    figs = {
-        "fig1_ai_share_vs_session": make_fig1(res["trajectory"]),
-        "fig2_distribution_boxplot": make_fig2(res["rq1"]),
-        "fig3_f1_by_feature_set": make_fig3(res["rq3"]),
-    }
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--raw", default=str(pdm.RAW_PATH))
+    ap.add_argument("--require-real", action="store_true",
+                    help="refuse to run if any record is flagged synthetic")
+    args = ap.parse_args()
+    _, res = pdm.build_summary(Path(args.raw), args.require_real)
+    figs = {}
+    if res["rq2"] is not None:
+        figs["fig1_ai_share_vs_session"] = make_fig1(res["trajectory"])
+    figs["fig2_distribution_boxplot"] = make_fig2(res["rq1"])
+    figs["fig3_f1_by_feature_set"] = make_fig3(res["rq3"])
     for stem, fig in figs.items():
         save_figure(fig, stem)
         plt.close(fig)

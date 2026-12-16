@@ -20,3 +20,19 @@ results/
 # Raw data: commit only the small sample, never heavy dumps
 data/raw/*
 !data/raw/test_run.jsonl
+!data/raw/real_run.jsonl
+!data/raw/evidence_manifest.csv
+
+# Raw screen recordings stay on your computer; only their SHA-256 hashes are committed
+evidence/*
+!evidence/.gitkeep
+
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
+paper/*.fdb_latexmk
+paper/*.fls

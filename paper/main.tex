@@ -7,7 +7,13 @@
 \usepackage{booktabs}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric}
+\usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+
+% All result numbers come from results_macros.tex (written by src/make_paper_numbers.py).
+\input{results_macros}
+% Red = sentence to check/complete after the real run. Delete every \chk before submission.
+\newcommand{\chk}[1]{\textcolor{red}{#1}}
 
 \graphicspath{{../reports/figures/}}
 
@@ -16,7 +22,7 @@
 
 \begin{document}
 
-\title{Prevalence and Algorithmic Amplification of AI-Generated Child-Directed Shorts on YouTube: A Sock-Puppet Audit Pipeline}
+\title{Prevalence and Algorithmic Amplification of AI-Generated Child-Directed Shorts on YouTube: A Sock-Puppet Audit with Multimodal Detection}
 
 \author{\IEEEauthorblockN{Zharas Suleiman}
 \IEEEauthorblockA{\textit{School of Digital Technologies} \\
@@ -26,7 +32,7 @@ zharas.suleiman@narxoz.kz}}
 \maketitle
 
 \begin{abstract}
-AI-generated videos are increasingly common in short-video feeds, yet little is known about how often they reach children and whether recommender feedback amplifies them. We present a reproducible sock-puppet audit pipeline for YouTube Shorts that addresses three research questions: (RQ1) whether the AI-generated share is higher in child-profile feeds than in adult-profile feeds, (RQ2) whether dwelling on AI-generated videos raises their later share more than dwelling on human-made videos, and (RQ3) whether a multimodal detector improves macro-F1 over a metadata-only baseline by at least 0.05. Effects are estimated with 95\,\% percentile bootstrap confidence intervals, Welch's $t$-test serves as a secondary check, and three guardrails monitor data quality. We validate the complete pipeline on a clearly marked \emph{synthetic} demonstration log. Within this synthetic setting, the pipeline recovers positive effects for all three questions (RQ1: $+15.9$\,pp; RQ2: $+17.8$\,pp; RQ3: $+0.294$ macro-F1) and all guardrails pass. Because the data are simulated, these values show that the pipeline works end to end and do not constitute evidence about YouTube. The released repository allows the demonstration log to be replaced with real feed recordings without code changes.
+AI-generated videos are increasingly common in short-video feeds, yet little is known about how often they reach children and whether recommender feedback amplifies them. We report a sock-puppet audit of YouTube Shorts with \NAccounts{} test accounts, \NSessions{} screen-recorded sessions and \NVideos{} manually labelled videos. We address three research questions: (RQ1) whether the AI-generated share is higher in child-profile feeds than in adult-profile feeds, (RQ2) whether dwelling on AI-generated videos raises their later share more than dwelling on human-made videos, and (RQ3) whether a multimodal detector improves macro-F1 over a metadata-only baseline by at least 0.05. Effects are estimated with 95\,\% percentile bootstrap confidence intervals (CIs). The child-profile feeds contained \RQoneDiff{}\,pp more AI-generated Shorts than the adult-profile feeds (95\,\% CI \RQoneLo{} to \RQoneHi{}); the AI-dwell arm differed from the human-dwell arm by \RQtwoDiff{}\,pp (CI \RQtwoLo{} to \RQtwoHi{}); and the multimodal model changed macro-F1 by \GainF{} (CI \GainLo{} to \GainHi{}). \chk{One sentence: which hypotheses are supported, stated cautiously.} Given the small sample of test accounts, these results describe this audit window and should not be generalised to all users. Every session is backed by a screen recording whose SHA-256 hash is published with the code.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -45,9 +51,9 @@ External audits are the standard tool for studying opaque recommenders without p
   \item a formal definition of three research questions with explicit effect measures, units of analysis, and decision rules (Section~\ref{sec:method});
   \item a reproducible, containerised pipeline with warm-up filtering, bootstrap confidence intervals, and data-quality guardrails;
   \item a fair three-arm watch-policy design featuring a human-dwell baseline and a no-dwell control arm;
-  \item an end-to-end demonstration on synthetic data, with methodological limitations stated openly (Sections~\ref{sec:results} and~\ref{sec:limits}).
+  \item an audit on real, screen-recorded sessions with a verifiable provenance trail, with limitations stated openly (Sections~\ref{sec:results} and~\ref{sec:limits}).
 \end{itemize}
-The remainder of this paper is organised as follows. Section~\ref{sec:method} formalises the experimental design and statistical estimators, Section~\ref{sec:results} reports and interprets the demonstration results, and Section~\ref{sec:limits} discusses threats to validity and concludes.
+The remainder of this paper is organised as follows. Section~\ref{sec:method} formalises the experimental design and statistical estimators, Section~\ref{sec:results} reports and interprets the audit results, and Section~\ref{sec:limits} discusses threats to validity and concludes.
 
 \section{Methodology}\label{sec:method}
 \subsection{System Architecture}
@@ -92,7 +98,7 @@ The unit of analysis is the session for RQ1, because videos recommended within a
   \Delta_1 = \bar{s}_{\text{child}} - \bar{s}_{\text{adult}}.
   \label{eq:rq1}
 \end{equation}
-For RQ2, let $d_a = s_{a,5} - s_{a,0}$ denote the change in AI share of account $a$ from the baseline session (index~0) to session~5. The watch-time amplification contrast is
+For RQ2, let $d_a = s_{a,T} - s_{a,0}$ denote the change in AI share of account $a$ from the baseline session (index~0) to the last session $T=\FinalSession$. The watch-time amplification contrast is
 \begin{equation}
   \Delta_2 = \bar{d}_{\text{AI-dwell}} - \bar{d}_{\text{human-dwell}},
   \label{eq:rq2}
@@ -115,6 +121,9 @@ where $\sigma(\cdot)$ is the logistic sigmoid function. Uncertainty is quantifie
 \end{equation}
 Inter-annotator reliability is verified using Cohen's $\kappa$~\cite{cohen1960}, $\kappa=(p_o-p_e)/(1-p_e)$, where $p_o$ is observed agreement and $p_e$ is chance agreement; values $\kappa\ge 0.70$ indicate substantial agreement~\cite{landis1977}. Multimodal fusion combines visual, audio, and metadata features~\cite{baltrusaitis2019}.
 
+\subsection{Data Collection and Provenance}\label{sec:data}
+All test accounts were created within the platform rules; no real children and no personal data were involved. Region, language, device, browser and time window were held constant. Each session was screen-recorded; the recording file is named by its evidence identifier, and its SHA-256 hash is committed to the repository (\emph{data/raw/evidence\_manifest.csv}). Each labelled video row stores its URL, annotator and timestamp, so any label can be re-checked. A validation script rejects impossible counts or missing evidence, and the analysis refuses any record flagged as synthetic.
+
 \subsection{Experimental Parameters and Guardrails}
 Table~\ref{tab:params} lists all fixed configuration parameters and quality guardrails stored in \emph{configs/config.yaml}. Guardrails are evaluated automatically prior to interpreting primary effects.
 
@@ -127,7 +136,7 @@ Table~\ref{tab:params} lists all fixed configuration parameters and quality guar
 Parameter / Guardrail & Specification \\
 \midrule
 Recorded Shorts per session & First 100 videos \\
-Warm-up sessions discarded & 20 cold-start sessions \\
+Warm-up sessions discarded & \NWarmup{} cold-start sessions \\
 Watch policies (RQ2) & AI-dwell, human-dwell, no-dwell \\
 Bootstrap inference & 10\,000 resamples, seed 42 \\
 Guardrail: unavailable-video rate & $\le 5\,\%$ per profile group \\
@@ -139,24 +148,24 @@ Guardrail: minimum sample size & $\ge 3$ sessions / accounts per arm \\
 
 \section{Results and Discussion}\label{sec:results}
 \subsection{Experimental Setup}
-All reported numbers originate from a synthetic demonstration log (\emph{data/raw/test\_run.jsonl}) in which every record is explicitly flagged with \emph{``synthetic'': true}. The dataset comprises 8 adult and 12 child evaluation sessions after warm-up removal (RQ1), 4 accounts per watch policy tracked across sessions 0--5 (RQ2), and a held-out test set of 40 labelled videos (RQ3). Baselines are adult profiles, the human-dwell watch arm, and the metadata-only classifier, respectively. All scripts, configuration files, and the Docker setup are archived in release \emph{v1.0} of the repository.
+All numbers below come from the real audit log (\emph{data/raw/real\_run.jsonl}) and are regenerated by \emph{bash run\_all.sh}. After warm-up removal, the data comprise \NAdultSess{} adult and \NChildSess{} child baseline sessions (RQ1), \NAiAcc{} AI-dwell, \NHumanAcc{} human-dwell and \NNoAcc{} no-dwell accounts tracked over sessions 0--\FinalSession{} (RQ2), and a held-out test set of \NTest{} labelled videos (RQ3). Baselines are adult profiles, the human-dwell arm, and the metadata-only classifier, respectively.
 
 \subsection{Comparison with Baselines}
-Table~\ref{tab:results} summarises the point estimates and 95\,\% bootstrap intervals across all three research questions, while Figs.~\ref{fig:rq12} and~\ref{fig:f1} illustrate the distributions and trajectories. Within this synthetic envelope, results suggest positive effects across RQ1--RQ3, with each 95\,\% confidence interval remaining strictly above zero.
+Table~\ref{tab:results} summarises the point estimates and 95\,\% bootstrap intervals, and Figs.~\ref{fig:rq12} and~\ref{fig:f1} show the distributions and trajectories. \chk{One sentence: which CIs lie above zero and which include zero.}
 
 \begin{table*}[!t]
-\caption{Demonstration results on synthetic data. pp = percentage points; CI = 95\,\% percentile bootstrap interval.}
+\caption{Audit results. pp = percentage points; CI = 95\,\% percentile bootstrap interval.}
 \label{tab:results}
 \centering
 \begin{tabular}{@{}llccc@{}}
 \toprule
 RQ & Metric & Baseline & Treatment / Proposed & Effect [95\,\% CI] \\
 \midrule
-RQ1 & AI share, \%, median (IQR), sessions & Adult ($n{=}8$): 13.8 (10.9--15.8) & Child ($n{=}12$): 28.7 (24.5--31.0) & $+15.9$\,pp [12.1, 19.9] \\
-RQ1 & Same, mean $\pm$ SD & $13.0\pm 4.4$ & $28.9\pm 4.8$ & Welch $t=7.57$, $p=5.6\times10^{-7}$ \\
-RQ2 & Change in AI share, pp, mean $\pm$ SD & Human-dwell ($n{=}4$): $-1.0\pm 2.6$ & AI-dwell ($n{=}4$): $+16.8\pm 4.0$ & $+17.8$\,pp [14.0, 22.1] \\
-RQ2 & Extra control (excluded from $\Delta_2$) & \multicolumn{3}{c}{No-dwell ($n{=}4$): $+4.2\pm 6.1$} \\
-RQ3 & Macro-F1, hold-out ($n{=}40$ videos) & Metadata-only: 0.581 [0.413, 0.725] & Multimodal: 0.875 [0.750, 0.974] & $+0.294$ [0.126, 0.467] \\
+RQ1 & AI share, \%, median (IQR), sessions & Adult ($n{=}\NAdultSess$): \AdultMedian{} (\AdultPlow--\AdultPhigh) & Child ($n{=}\NChildSess$): \ChildMedian{} (\ChildPlow--\ChildPhigh) & \RQoneDiff\,pp [\RQoneLo, \RQoneHi] \\
+RQ1 & Same, mean $\pm$ SD & $\AdultMean\pm \AdultSD$ & $\ChildMean\pm \ChildSD$ & Welch $t=\RQoneT$, $p=\RQoneP$ \\
+RQ2 & Change in AI share, pp, mean $\pm$ SD & Human-dwell ($n{=}\NHumanAcc$): $\HumanMean\pm \HumanSD$ & AI-dwell ($n{=}\NAiAcc$): $\AiMean\pm \AiSD$ & \RQtwoDiff\,pp [\RQtwoLo, \RQtwoHi] \\
+RQ2 & Extra control (excluded from $\Delta_2$) & \multicolumn{3}{c}{No-dwell ($n{=}\NNoAcc$): $\NoMean\pm \NoSD$} \\
+RQ3 & Macro-F1, hold-out ($n{=}\NTest$ videos) & Metadata-only: \FoneMeta{} [\FoneMetaLo, \FoneMetaHi] & Multimodal: \FoneMulti{} [\FoneMultiLo, \FoneMultiHi] & \GainF{} [\GainLo, \GainHi] \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -165,32 +174,36 @@ RQ3 & Macro-F1, hold-out ($n{=}40$ videos) & Metadata-only: 0.581 [0.413, 0.725]
 \centering
 \includegraphics[width=0.49\columnwidth]{fig2_distribution_boxplot.pdf}\hfill
 \includegraphics[width=0.49\columnwidth]{fig1_ai_share_vs_session.pdf}
-\caption{(a) Baseline AI share in adult and child feeds (RQ1). (b) AI share across sessions 0--5 by watch policy, showing mean and 95\,\% CI bands (RQ2).}
+\caption{(a) Baseline AI share in adult and child feeds (RQ1). (b) AI share across sessions by watch policy, showing mean and 95\,\% CI bands (RQ2).}
 \label{fig:rq12}
 \end{figure}
 
 \begin{figure}[!t]
 \centering
 \includegraphics[width=0.86\columnwidth]{fig3_f1_by_feature_set.pdf}
-\caption{Macro-F1 per feature representation with 95\,\% bootstrap CIs on the held-out test set of 40 videos (RQ3).}
+\caption{Macro-F1 per feature representation with 95\,\% bootstrap CIs on the held-out test set of \NTest{} videos (RQ3).}
 \label{fig:f1}
 \end{figure}
 
 \subsection{Discussion and Guardrail Verification}
-For RQ1, child-profile feeds exhibit a higher median and mean AI share than adult-profile feeds (Eq.~\eqref{eq:rq1}, Fig.~\ref{fig:rq12}a), and the one-sided Welch $t$-test ($t=7.57$, $p=5.6\times10^{-7}$) aligns with the bootstrap interval. For RQ2, the AI-dwell arm trends upward from baseline to session~5 while the human-dwell arm remains near zero (Fig.~\ref{fig:rq12}b), consistent with watch-time amplification (Eq.~\eqref{eq:rq2}). However, confidence bands overlap in early sessions, and the passive no-dwell control also drifts slightly upward ($+4.2\pm 6.1$\,pp), underscoring the importance of retaining an active human-dwell baseline.
+For RQ1, child-profile feeds had a mean AI share of \ChildMean\,\% versus \AdultMean\,\% for adult-profile feeds (Eq.~\eqref{eq:rq1}, Fig.~\ref{fig:rq12}a). \chk{Interpret: if the CI lies above zero, the data are consistent with H1; if it includes zero, H1 is not supported by this sample. Mention whether the Welch test agrees.}
 
-For RQ3, the multimodal classifier achieves a $+0.294$ macro-F1 gain over metadata alone, exceeding the $0.05$ threshold on both the point estimate and the lower 95\,\% CI bound ($0.126$). Ablation across individual modalities (Fig.~\ref{fig:f1}) reveals that visual features alone ($0.875$) match the full multimodal model, whereas audio features alone ($0.591$) perform close to the metadata baseline ($0.581$). Thus, within this demonstration run, visual cues account for virtually all discriminative power, and incremental gains from audio-metadata fusion are not supported. All three guardrails (Table~\ref{tab:params}) pass: the unavailable-video error rate is $2\,\%$ in both profile groups (limit $\le 5\,\%$), inter-annotator agreement reaches $\kappa=0.76$ (limit $\ge 0.70$), and sample counts exceed the minimum threshold of $3$.
+For RQ2, the difference in change of AI share between the AI-dwell and human-dwell arms was \RQtwoDiff\,pp (Eq.~\eqref{eq:rq2}, Fig.~\ref{fig:rq12}b); the passive no-dwell control changed by \NoMean\,pp. \chk{Interpret cautiously: few accounts per arm give wide CIs; this is an association within the audit window, not proof of causation.}
+
+For RQ3, the multimodal classifier changed macro-F1 by \GainF{} relative to metadata alone (CI \GainLo{} to \GainHi{}), against the pre-specified threshold of 0.05. Visual features alone reached \FoneVisual{} and audio features alone \FoneAudio{} (Fig.~\ref{fig:f1}). \chk{Interpret: is the threshold met by the point estimate and by the lower CI bound? Which modality carries most of the signal?}
+
+Guardrails (Table~\ref{tab:params}): the unavailable-video rate was \ErrAdult\,\% (adult) and \ErrChild\,\% (child), and inter-annotator agreement on \NKappa{} double-coded videos was $\kappa=\Kappa$. \chk{State whether each guardrail passes; if one fails, say how this limits the conclusions.}
 
 \section{Limitations and Conclusion}\label{sec:limits}
 \subsection{Threats to Validity}
-\emph{Internal validity.} All numerical results are generated from synthetic demonstration logs and therefore cannot support empirical or causal claims about live YouTube recommendations. In addition, manual annotation of ``AI-generated'' versus ``human-made'' Shorts is inherently imperfect despite dual coding, and small sample sizes ($n=4$ accounts per watch arm and $n=40$ test videos) produce wide confidence intervals.
+\emph{Internal validity.} Manual annotation of ``AI-generated'' versus ``human-made'' Shorts is inherently imperfect despite dual coding, and small sample sizes (\NAccounts{} accounts and \NTest{} test videos) produce wide confidence intervals. The design supports associations within the audit window rather than causal claims about the recommender.
 
 \emph{External validity.} Automated sock-puppet profiles approximate, but do not replicate, authentic child viewing behaviour; moreover, platform recommendation models and generative video tools evolve continuously, so findings from one audit window or locale may not generalise.
 
 \emph{Construct validity.} Recording the first 100 Shorts per session measures algorithmic feed composition rather than actual screen exposure or child comprehension. No real children or personal user data were involved in this study.
 
 \subsection{Conclusion and Future Work}
-We formalised three research questions to audit the prevalence, watch-time amplification, and multimodal detectability of AI-generated Shorts in child-directed feeds, and validated a containerised pipeline on synthetic data. Within our experimental setup, the pipeline accurately recovers positive effects for RQ1--RQ3 and satisfies all quality guardrails. Future work will replace \emph{test\_run.jsonl} with live sock-puppet recordings, scale account and video sample sizes to narrow confidence intervals, and evaluate cross-channel generalisation of multimodal detectors.
+We audited the prevalence, watch-time amplification and multimodal detectability of AI-generated Shorts in child-directed feeds on \NSessions{} screen-recorded sessions with a verifiable provenance trail. \chk{Two sentences: the main finding for each RQ and whether the research goal was achieved (fully or partly).} Future work will scale the number of accounts and videos to narrow the confidence intervals, repeat the audit over time and on other platforms, and test stronger multimodal detectors.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}

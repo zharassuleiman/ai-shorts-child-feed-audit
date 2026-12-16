@@ -7,6 +7,10 @@
 
 > **Important - demo data.** The files in `data/raw/` and `data/sample/` are **synthetic** (every record has `"synthetic": true`). They only show that the pipeline runs end to end. All numbers and figures below come from this demo data and are **not real measurements of YouTube**. Replace `data/raw/test_run.jsonl` with the real logs (same schema, see `src/make_demo_data.py`) and re-run the pipeline to get real results.
 
+> **Status for the final exam.** Final results must come from real data (`data/raw/real_run.jsonl`).
+> Run `bash run_all.sh`; it refuses synthetic data. The demo log `data/raw/test_run.jsonl` is for code testing only.
+> Paper: `paper/main.tex` (numbers from `python src/make_paper_numbers.py`). Peer-review replies: `docs/response_letter.md`.
+
 ## Research Question
 
 How much AI-generated content do YouTube Shorts feeds served to child-profile accounts contain, do watch-time signals amplify it, and can it be detected reliably by multimodal classifiers?
@@ -45,8 +49,11 @@ I create test accounts that look like children and test accounts that look like 
 │   ├── process_data.py           # warm-up filtering, statistics, bootstrap CIs, guardrails
 │   ├── visualize.py              # final figures
 │   ├── make_demo_data.py         # generator of the SYNTHETIC demo log
+│   ├── import_real_data.py       # validates the two collection sheets -> data/raw/real_run.jsonl
+│   ├── make_manifest.py          # SHA-256 hashes of the evidence files
 │   └── benchmark.py              # Task 2 measurement script
-└── tests/
+├── tests/                        # unit tests (python -m unittest discover -s tests)
+└── run_all.sh                    # one-command reproduction of all numbers and figures
 ```
 
 ## Quickstart
@@ -62,6 +69,19 @@ python src/benchmark.py                  # Task 2 benchmark (unchanged)
 
 To re-run the notebook: `pip install -r requirements-notebook.txt`, open `notebooks/01_data_analysis.ipynb` and choose *Kernel -> Restart & Run All*.
 Docker: `docker build -t shorts-audit . && docker run --rm shorts-audit` (runs the Task 2 benchmark).
+
+## Reproduce everything in one command
+
+```bash
+pip install -r requirements.txt
+bash run_all.sh        # uses data/raw/real_run.jsonl and refuses synthetic data
+```
+
+`run_all.sh` runs `src/process_data.py` and `src/visualize.py` with `--require-real`, then the unit tests. It writes `data/processed/metrics_summary.csv` and `reports/figures/*.pdf|png`, i.e. every number and figure reported in the paper. The raw logs are the files in `data/raw/`, so no model weights are needed (the classifier is a logistic regression trained in seconds).
+
+## Data provenance
+
+The final results use **real** observations that I recorded myself. The pipeline refuses synthetic records in final mode. Every session and every labelled video carries `collected_by`, a timestamp and an `evidence_id`; the matching screen recordings are kept locally and their SHA-256 hashes are committed in `data/raw/evidence_manifest.csv`. Each labelled video has its URL, so a reviewer can re-check it. Full protocol: [docs/data_collection_and_provenance.md](docs/data_collection_and_provenance.md).
 
 ## Results & Discussion
 
