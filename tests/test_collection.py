@@ -22,6 +22,22 @@ class Policy(unittest.TestCase):
         self.assertEqual(cs.target_seconds("no_dwell", 2, "ai", 3, 30), 3)
 
 
+class Titles(unittest.TestCase):
+    class FakeB:
+        def __init__(self, seq): self.seq = list(seq)
+        def title(self): return self.seq.pop(0) if len(self.seq) > 1 else self.seq[0]
+
+    def test_clean(self):
+        self.assertEqual(cs.clean_title("Cat dance - YouTube"), "Cat dance")
+
+    def test_waits_for_new_title(self):
+        b = self.FakeB(["YouTube", "Old", "New one"])
+        self.assertEqual(cs.wait_title(b, "Old", timeout=2), "New one")
+
+    def test_gives_empty_if_never_updates(self):
+        self.assertEqual(cs.wait_title(self.FakeB(["YouTube"]), None, timeout=0.5), "")
+
+
 class Plan(unittest.TestCase):
     profiles = [{"profile": "a01", "profile_type": "adult", "arm": ""},
                 {"profile": "c01", "profile_type": "child", "arm": "ai_dwell"}]

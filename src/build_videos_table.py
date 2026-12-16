@@ -24,8 +24,8 @@ import re
 import time
 from pathlib import Path
 
-from collect_session import (BROWSER_PROFILES, COLLECTED, LABELS_CSV, ROOT, evidence_id,
-                             now, read_csv, who, write_csv)
+from collect_session import (BROWSER_PROFILES, COLLECTED, LABELS_CSV, ROOT, clean_title,
+                             evidence_id, now, read_csv, who, write_csv)
 
 VIDEOS_CSV = COLLECTED / "videos.csv"
 B_SHEET = COLLECTED / "annotator_b_sheet.csv"
@@ -108,8 +108,16 @@ def cmd_rate():
         try:
             for i, r in enumerate(todo, 1):
                 page.goto(r["video_url"], wait_until="domcontentloaded")
-                time.sleep(1)
-                print(f"\n[{i}/{len(todo)}] {r['video_url']}")
+                title = ""
+                for _ in range(20):                  # the title arrives a moment later
+                    time.sleep(0.25)
+                    title = clean_title(page.title())
+                    if title and title.lower() != "youtube":
+                        break
+                if title and title.lower() != "youtube":   # refresh title-based features
+                    r["meta_title_len"] = len(title)
+                    r["meta_has_ai_tag"] = has_ai_tag(title)
+                print(f"\n[{i}/{len(todo)}] {r['video_url']}  {title[:60]}")
                 seen = sum(ask_yes_no(q) for q in VISUAL_QUESTIONS)
                 r["visual_artifact_score"] = seen / len(VISUAL_QUESTIONS)
                 r["audio_synthetic_score"] = ask_voice()

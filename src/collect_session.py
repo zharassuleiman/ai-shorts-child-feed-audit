@@ -215,8 +215,10 @@ class Browser:
         return self.page.url
 
     def title(self) -> str:
-        t = self.page.title()
-        return re.sub(r"\s*-\s*YouTube\s*$", "", t).strip()
+        try:
+            return clean_title(self.page.title())
+        except Exception:
+            return ""
 
     def overlay(self, text: str):
         try:
@@ -262,6 +264,21 @@ class Browser:
         return path
 
 
+def clean_title(raw: str) -> str:
+    return re.sub(r"\s*-\s*YouTube\s*$", "", raw or "").strip()
+
+
+def wait_title(b, previous_title: str | None, timeout: float = 4.0) -> str:
+    """YouTube updates the tab title a moment after the URL; wait for the new one."""
+    t0, title = time.time(), ""
+    while time.time() - t0 < timeout:
+        title = b.title()
+        if title and title.lower() != "youtube" and title != previous_title:
+            return title
+        time.sleep(0.2)
+    return "" if title.lower() == "youtube" or title == previous_title else title
+
+
 def wait_short_id(b, previous: str | None, timeout: float = 15.0) -> str | None:
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -275,9 +292,9 @@ def wait_short_id(b, previous: str | None, timeout: float = 15.0) -> str | None:
 def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
                   skip: float, dwell: float, header: str, shots: Path | None = None) -> list[dict]:
     """The recording loop: one row per Short (plus one screenshot per Short in `shots`)."""
-    log, prev = [], None
+    log, prev, prev_title = [], None, None
     for pos in range(1, n + 1):
-        vid = wait_short_id(b, prev)
+        vid = wait_short_id(b, prev, timeout=60.0 if pos == 1 else 15.0)
         shown_at, t0 = now(), time.time()
         if vid is None:  # nothing new appeared -> count as unavailable and move on
             log.append({"position": pos, "video_id": "", "video_url": "", "title": "",
@@ -286,7 +303,8 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
             b.next_short()
             continue
         prev = vid
-        title = b.title()
+        title = wait_title(b, prev_title)
+        prev_title = title or prev_title
         if shots is not None:
             time.sleep(0.5)                      # let the frame render
             b.overlay(f"{header}  |  Short {pos}/{n}")
@@ -296,7 +314,9 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
         else:
             label, source = None, "key"
             while label is None:
-                b.overlay(f"{header}  |  Short {pos}/{n}\nA = AI   H = human   U = broken")
+                waited = time.time() - t0
+                b.overlay(f"{header}  |  Short {pos}/{n}  ({waited:.0f} s)\n"
+                          "A = AI   H = human   U = broken   (decide within ~3 s)")
                 k = b.take_key()
                 label = KEYS.get(k) if k else None
                 if label is None:
