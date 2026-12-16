@@ -1,6 +1,6 @@
 """Data processing and statistical aggregation (Task 3).
 
-Reads the raw log  data/raw/test_run.jsonl, drops the cold-start warm-up sessions,
+Reads the raw log  data/raw/real_run.jsonl (the real audit), drops the cold-start warm-up sessions,
 computes medians / percentiles / bootstrap 95% CIs for RQ1-RQ3, checks the guardrail
 metrics and writes data/processed/metrics_summary.csv.
 
@@ -21,7 +21,7 @@ from sklearn.metrics import (cohen_kappa_score, f1_score, precision_score,
 from sklearn.model_selection import train_test_split
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_PATH = ROOT / "data" / "raw" / "test_run.jsonl"
+RAW_PATH = ROOT / "data" / "raw" / "real_run.jsonl"   # real audit log (demo: test_run.jsonl)
 OUT_PATH = ROOT / "data" / "processed" / "metrics_summary.csv"
 
 SEED = 42            # fixed seed for the split and for every bootstrap

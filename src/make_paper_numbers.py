@@ -23,7 +23,8 @@ AdultMean AdultSD ChildMean ChildSD RQoneDiff RQoneLo RQoneHi RQoneT RQoneP
 NHumanAcc NAiAcc NNoAcc HumanMean HumanSD AiMean AiSD NoMean NoSD
 RQtwoDiff RQtwoLo RQtwoHi RQtwoT RQtwoP
 NTest FoneMeta FoneMetaLo FoneMetaHi FoneMulti FoneMultiLo FoneMultiHi
-FoneVisual FoneAudio GainF GainLo GainHi ErrAdult ErrChild Kappa NKappa""".split()
+FoneVisual FoneAudio GainF GainLo GainHi ErrAdult ErrChild Kappa NKappa
+NLabelled NBaseShorts""".split()
 
 
 def pick(df, rq, metric, group):
@@ -51,6 +52,10 @@ def main():
     child_idx = [r["session_idx"] for r in feeds if r["profile_type"] == "child"]
 
     m = {k: "n/a" for k in NAMES}
+    labels_csv = ROOT / "data" / "collected" / "labels.csv"
+    if labels_csv.exists():
+        m["NLabelled"] = len(pd.read_csv(labels_csv))
+    m["NBaseShorts"] = sum(int(r["n_requested"]) for r in feeds if r["session_idx"] >= 0)
     m.update(NAccounts=len({r["account_id"] for r in feeds}), NSessions=len(feeds),
              NVideos=len(videos), FinalSession=max(child_idx) if child_idx else "n/a")
     w = pick(df, "data", "warmup_sessions_dropped", "feed")
