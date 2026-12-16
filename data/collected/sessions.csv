@@ -1,2 +1,4 @@
 session_id,account_id,profile_type,arm,session_idx,n_requested,n_unavailable,n_ai,collected_at,collected_by,evidence_id
-a01-w,a01,adult,,-1,30,4,6,2026-12-16T18:02:46,Zharas Suleiman,s-a01-w
+a01-w,a01,adult,,-1,29,3,6,2026-12-16T18:02:46,Zharas Suleiman,s-a01-w
+a01-0,a01,adult,,0,19,1,6,2026-12-16T18:31:00,Zharas Suleiman,s-a01-0
+c01-w,c01,child,no_dwell,-1,19,0,5,2026-12-16T18:39:11,Zharas Suleiman,s-c01-w

@@ -44,16 +44,24 @@ class Plan(unittest.TestCase):
 
     def test_order_and_count(self):
         order = cs.plan(self.profiles, set())
-        self.assertEqual(len(order), 5)
-        self.assertEqual([cs.session_id(p["profile"], i) for p, i, _ in order[:2]], ["a01-w", "c01-w"])
+        self.assertEqual(len(order), 4)
+        self.assertEqual([cs.session_id(p["profile"], i) for p, i, _ in order], ["a01-w", "a01-0", "c01-w", "c01-0"])
+
+    def test_started_profile_finishes_first(self):
+        order = cs.plan(self.profiles + [{"profile": "a02", "profile_type": "adult", "arm": ""}],
+                        {"a01-w", "a02-w"})
+        pending = [cs.session_id(p["profile"], i) for p, i, d in order if not d]
+        self.assertEqual(pending[:2], ["a01-0", "a02-0"])
 
     def test_previous_required(self):
-        self.assertFalse(cs.previous_done("c01", 1, {"c01-w"}))
-        self.assertTrue(cs.previous_done("c01", 1, {"c01-w", "c01-0"}))
+        self.assertFalse(cs.previous_done("c01", 0, set()))
+        self.assertTrue(cs.previous_done("c01", 0, {"c01-w"}))
 
     def test_summary_and_upsert(self):
-        log = [{"label": "ai"}, {"label": "human"}, {"label": "unavailable"}, {"label": "ai"}]
-        self.assertEqual(cs.summarise(log), (1, 2))
+        log = [{"label": "unavailable", "label_source": "timeout"},
+               {"label": "ai", "label_source": "key"}, {"label": "human", "label_source": "key"},
+               {"label": "unavailable", "label_source": "key"}, {"label": "ai", "label_source": "earlier_label"}]
+        self.assertEqual(cs.summarise(log), (4, 1, 2))
         rows = cs.upsert_session([{"session_id": "x", "v": 1}], {"session_id": "x", "v": 2})
         self.assertEqual(rows, [{"session_id": "x", "v": 2}])
 

@@ -122,6 +122,7 @@ def bootstrap_diff_ci(a, c, stat=np.mean, b: int = N_BOOT, seed: int = SEED):
     return float(lo), float(hi)
 
 
+
 def rq1(sessions: pd.DataFrame) -> dict:
     """Child vs adult AI share in the baseline session. Unit of analysis = session."""
     base = sessions[sessions["session_idx"] == 0]

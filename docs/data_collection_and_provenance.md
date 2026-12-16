@@ -14,8 +14,8 @@ data were collected and how a reviewer can verify that they are genuine.
 | Item | Value |
 |---|---|
 | Sock puppets | separate, signed-out browser profiles (no Google accounts): `configs/profiles.csv` |
-| Profiles | 3 adult (`a01`-`a03`), 6 child: 3 `ai_dwell`, 3 `human_dwell` (reduced design; the passive no-dwell arm was dropped for time) |
-| Sessions | adult: warm-up (-1), baseline (0); child: warm-up, baseline, 1 (after the watch policy) |
+| Profiles | up to 6 adult (`a01`-`a06`) and 6 child (`c01`-`c06`), recorded in alternating order; minimal design (time budget): RQ2 watch policies were not run |
+| Sessions | every profile: warm-up (-1, discarded) and baseline (0, analysed) |
 | Shorts per session | 30 (`--n`) |
 | Watch time | 3 s per Short; in session 1, 30 s for AI Shorts (`ai_dwell`) or human-made Shorts (`human_dwell`) |
 | Warm-up | the profile watches 2-3 search results (about 1-2 minutes) for "cartoons for kids" (child) or "technology news" (adult) |
@@ -35,6 +35,10 @@ The script opens the profile's own browser (Google Chrome), saves a screenshot o
 inside the browser window: **A** = AI, **H** = human, **U** = unavailable. It keeps each Short on
 screen as long as the watch policy requires, then moves on. Labels follow
 `docs/labeling_codebook.md`; a Short labelled in an earlier session is labelled automatically.
+
+Counting rule: a row with `label_source = timeout` means that no Short appeared at all (the page did
+not load or advance); such rows stay in the log but are excluded from `n_requested`, `n_unavailable`
+and `n_ai`. `python src/collect_session.py --recount` applies this rule to all sessions.
 
 Outputs per session:
 - `data/collected/session_logs/<session_id>.csv`: position, URL, title, label, on-screen seconds, time;

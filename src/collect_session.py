@@ -49,7 +49,7 @@ BROWSER_PROFILES = ROOT / "profiles"          # cookies, git-ignored
 N_SHORTS = 30
 SKIP_SECONDS = 3.0
 DWELL_SECONDS = 30.0
-SESSIONS = {"adult": [-1, 0], "child": [-1, 0, 1]}   # reduced design (time budget)
+SESSIONS = {"adult": [-1, 0], "child": [-1, 0]}   # minimal design: warm-up + baseline (RQ1, RQ3)
 WARMUP_QUERY = {"child": "cartoons for kids", "adult": "technology news"}
 BASE_URL = "https://www.youtube.com"
 
@@ -101,26 +101,51 @@ def load_profiles(path: Path = PROFILES_CSV) -> list[dict]:
 
 
 def plan(profiles: list[dict], done_ids: set[str]) -> list[tuple[dict, int, bool]]:
-    """All sessions in recording order (all warm-ups, then all baselines, ...)."""
+    """All sessions in recording order: profile by profile (warm-up, then baseline), in the
+    order of configs/profiles.csv (adult and child alternate), so stopping at any point
+    still leaves complete, balanced pairs."""
     out = []
-    for idx in (-1, 0, 1, 2):
-        for p in profiles:
-            if idx in SESSIONS[p["profile_type"]]:
-                out.append((p, idx, session_id(p["profile"], idx) in done_ids))
-    return out
+    for p in profiles:
+        for idx in SESSIONS[p["profile_type"]]:
+            out.append((p, idx, session_id(p["profile"], idx) in done_ids))
+    pending = [x for x in out if not x[2]]
+    done = [x for x in out if x[2]]
+    # a profile whose warm-up is done but baseline is not goes first
+    started = {p["profile"] for p, i, d in done}
+    pending.sort(key=lambda x: (x[0]["profile"] not in started,))
+    return done + pending
 
 
 def previous_done(profile: str, idx: int, done_ids: set[str]) -> bool:
     order = sorted({i for v in SESSIONS.values() for i in v})
+    if idx not in order:
+        return False
     k = order.index(idx)
     return k == 0 or session_id(profile, order[k - 1]) in done_ids
 
 
-def summarise(log: list[dict]) -> tuple[int, int]:
-    """(n_unavailable, n_ai) of one session log."""
-    n_un = sum(r["label"] == "unavailable" for r in log)
-    n_ai = sum(r["label"] == "ai" for r in log)
-    return n_un, n_ai
+def summarise(log: list[dict]) -> tuple[int, int, int]:
+    """(n_shown, n_unavailable, n_ai) of one session log.
+
+    Rows with label_source == "timeout" mean that no Short appeared at all (the page did not
+    load or advance); they are not Shorts, so they are excluded from every count.
+    """
+    shown = [r for r in log if r.get("label_source") != "timeout"]
+    n_un = sum(r["label"] == "unavailable" for r in shown)
+    n_ai = sum(r["label"] == "ai" for r in shown)
+    return len(shown), n_un, n_ai
+
+
+def recount() -> int:
+    """Recompute the counts in sessions.csv from the session logs (same rule for all)."""
+    rows = read_csv(SESSIONS_CSV)
+    for r in rows:
+        log = read_csv(LOG_DIR / f"{r['session_id']}.csv")
+        if log:
+            n, n_un, n_ai = summarise(log)
+            r.update(n_requested=n, n_unavailable=n_un, n_ai=n_ai)
+    write_csv(SESSIONS_CSV, rows, SESSION_COLS)
+    return len(rows)
 
 
 def upsert_session(rows: list[dict], new: dict) -> list[dict]:
@@ -156,7 +181,9 @@ OVERLAY_JS = """
     window.__auditInstalled = true;
     window.__auditKey = null;
     window.addEventListener('keydown', (e) => {
-      const k = (e.key || '').toLowerCase();
+      // physical key, so it works with any keyboard layout (e.g. Russian: ф / р / г)
+      const byCode = {KeyA: 'a', KeyH: 'h', KeyU: 'u'}[e.code];
+      const k = byCode || (e.key || '').toLowerCase();
       if (['a', 'h', 'u'].includes(k)) {
         window.__auditKey = k; e.preventDefault(); e.stopImmediatePropagation();
       }
@@ -293,8 +320,12 @@ def record_shorts(b, arm: str | None, idx: int, known: dict[str, str], n: int,
                   skip: float, dwell: float, header: str, shots: Path | None = None) -> list[dict]:
     """The recording loop: one row per Short (plus one screenshot per Short in `shots`)."""
     log, prev, prev_title = [], None, None
+    for _ in range(3):   # the Shorts page sometimes shows no video id until it is advanced once
+        if wait_short_id(b, None, timeout=20.0):
+            break
+        b.next_short()
     for pos in range(1, n + 1):
-        vid = wait_short_id(b, prev, timeout=60.0 if pos == 1 else 15.0)
+        vid = wait_short_id(b, prev, timeout=15.0)
         shown_at, t0 = now(), time.time()
         if vid is None:  # nothing new appeared -> count as unavailable and move on
             log.append({"position": pos, "video_id": "", "video_url": "", "title": "",
@@ -388,16 +419,16 @@ def run_session(profile: dict, idx: int, args, browser_factory=Browser) -> dict:
                                     "first_session_id": sid}
     write_csv(LABELS_CSV, list(by_id.values()), LABEL_COLS)
 
-    n_un, n_ai = summarise(log)
+    n_shown, n_un, n_ai = summarise(log)
     row = {"session_id": sid, "account_id": profile["profile"],
            "profile_type": profile["profile_type"], "arm": arm or "", "session_idx": idx,
-           "n_requested": args.n, "n_unavailable": n_un, "n_ai": n_ai,
+           "n_requested": n_shown, "n_unavailable": n_un, "n_ai": n_ai,
            "collected_at": started, "collected_by": who(), "evidence_id": eid}
     write_csv(SESSIONS_CSV, upsert_session(read_csv(SESSIONS_CSV), row), SESSION_COLS)
 
     from make_manifest import main as make_manifest   # refresh the SHA-256 manifest
     make_manifest()
-    print(f"DONE {sid}: {args.n} Shorts, {n_ai} AI, {n_un} unavailable.")
+    print(f"DONE {sid}: {n_shown} Shorts, {n_ai} AI, {n_un} unavailable.")
     return row
 
 
@@ -409,12 +440,17 @@ def main():
     ap.add_argument("--profile", help="record a specific profile (e.g. c01)")
     ap.add_argument("--session", type=int, help="with --profile: -1, 0, 1 or 2")
     ap.add_argument("--redo", action="store_true", help="overwrite an existing session")
+    ap.add_argument("--recount", action="store_true",
+                    help="recompute counts in sessions.csv from the session logs")
     ap.add_argument("--n", type=int, default=N_SHORTS)
     ap.add_argument("--skip", type=float, default=SKIP_SECONDS)
     ap.add_argument("--dwell", type=float, default=DWELL_SECONDS)
     ap.add_argument("--base-url", default=BASE_URL, help=argparse.SUPPRESS)
     args = ap.parse_args()
 
+    if args.recount:
+        print(f"recounted {recount()} sessions from data/collected/session_logs/")
+        return
     profiles = load_profiles()
     done = {r["session_id"] for r in read_csv(SESSIONS_CSV)}
     order = plan(profiles, done)
